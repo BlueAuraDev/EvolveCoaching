@@ -355,8 +355,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     // The real page is swapped in after load, so the browser's initial hash
-    // jump cannot see #coaches. Scroll once the target exists. Keep supporting
-    // the previous #1a-coaches fragment used by older /contact redirects.
+    // jump cannot see #coaches. Keep scrolling until the target settles.
+    // Also support the previous #1a-coaches fragment from older /contact redirects.
     (function scrollToHashWhenReady() {
       const aliases = { '1a-coaches': 'coaches' };
       function targetId() {
@@ -364,22 +364,34 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (!raw) return '';
         return aliases[raw] || raw;
       }
-      function scrollNow() {
+      function targetEl() {
         const id = targetId();
-        if (!id) return true;
-        const el = document.getElementById(id);
-        if (!el) return false;
-        el.scrollIntoView({ block: 'start', inline: 'nearest' });
-        return true;
+        return id ? document.getElementById(id) : null;
+      }
+      function aligned(el) {
+        const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+        return Math.abs(el.getBoundingClientRect().top - margin) <= 3;
       }
       let frames = 0;
+      let settled = 0;
       function tick() {
-        if (scrollNow() || ++frames > 90) return;
-        requestAnimationFrame(tick);
+        const el = targetEl();
+        if (el) {
+          if (!aligned(el)) {
+            el.scrollIntoView({ block: 'start', inline: 'nearest' });
+            settled = 0;
+          } else {
+            settled += 1;
+          }
+        }
+        frames += 1;
+        // Keep correcting while the bundled page hydrates and layout settles.
+        if (settled < 8 && frames < 180) requestAnimationFrame(tick);
       }
       tick();
       window.addEventListener('hashchange', function () {
         frames = 0;
+        settled = 0;
         tick();
       });
     })();
